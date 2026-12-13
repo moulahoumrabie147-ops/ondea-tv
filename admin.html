@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ondea TV · codes d'accès</title><meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#0f0d14;color:#f3eff7;font:16px/1.5 Outfit,system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:34px;margin:0 0 4px}h1 b{color:#ff5b47}h2{font-size:20px;margin:28px 0 8px}
+p{color:#a89fb5;margin:4px 0 12px}
+.card{background:#1a1622;border:1px solid #332c40;border-radius:16px;padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row label{flex:1 1 160px;display:flex;flex-direction:column;gap:4px;font-size:14px;color:#a89fb5}
+input{height:44px;border-radius:10px;border:1px solid #332c40;background:#0f0d14;color:inherit;font:16px Outfit,system-ui;padding:0 12px}
+button{height:44px;border-radius:22px;border:0;background:#ff5b47;color:#fff;font:700 15px Outfit,system-ui;padding:0 18px;cursor:pointer}
+button.s{background:#252030;border:1px solid #332c40}
+textarea{width:100%;min-height:120px;background:#0f0d14;color:inherit;border:1px solid #332c40;border-radius:10px;padding:10px;font:14px ui-monospace,monospace}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:8px;border-bottom:1px solid #332c40}th{color:#a89fb5;font-weight:400}
+.ok{color:#3ddc97}.ko{color:#ffb4a9}code{font-size:15px}
+</style></head><body><main>
+<h1>Ondea<b>TV</b> · codes d'accès</h1>
+<p>Générez des codes pour vos utilisateurs. Le site ne garde que l'empreinte de chaque code : notez les codes ici, ils ne seront plus visibles ensuite.</p>
+<h2>Créer des codes</h2>
+<div class="card"><div class="row">
+<label>Nombre<input id="n" type="number" min="1" max="200" value="5"></label>
+<label>Nom / client<input id="lab" placeholder="ex. Karim, salon, test"></label>
+<label>Expire le (facultatif)<input id="exp" type="date"></label>
+<button id="gen">Générer</button></div>
+<div id="out" hidden>
+<h2>Codes à donner</h2><textarea id="codes" readonly></textarea><p><button class="s" id="cp1">Copier les codes</button></p>
+<h2>Lignes à ajouter dans codes.json</h2><p>Ajoutez-les dans la liste <code>"codes"</code> du fichier codes.json (ou envoyez-les à Claude, qui s'en occupe).</p>
+<textarea id="json" readonly></textarea><p><button class="s" id="cp2">Copier les lignes</button></p></div></div>
+<h2>Codes actifs</h2>
+<p>Pour désactiver un code, mettez <code>"off": true</code> sur sa ligne dans codes.json. Le changement s'applique à la prochaine ouverture de l'app.</p>
+<div class="card"><table><thead><tr><th>Nom</th><th>Expire</th><th>État</th><th>Empreinte</th></tr></thead><tbody id="list"><tr><td colspan="4">Chargement…</td></tr></tbody></table></div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rnd=n=>{const b=crypto.getRandomValues(new Uint8Array(n));return [...b].map(x=>A[x%A.length]).join('')};
+const norm=c=>c.toUpperCase().replace(/[^A-Z0-9]/g,'');
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let salt='';
+fetch('codes.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(db=>{salt=db.salt||'';
+ $('#list').innerHTML=(db.codes||[]).map(c=>{const st=c.off?'<span class="ko">désactivé</span>':c.exp&&c.exp<today()?'<span class="ko">expiré</span>':'<span class="ok">actif</span>';return `<tr><td>${esc(c.label||'—')}</td><td>${esc(c.exp||'jamais')}</td><td>${st}</td><td><code>${esc(c.h.slice(0,10))}…</code></td></tr>`}).join('')||'<tr><td colspan="4">Aucun code.</td></tr>';
+}).catch(()=>{$('#list').innerHTML='<tr><td colspan="4" class="ko">codes.json introuvable</td></tr>'});
+$('#gen').onclick=async()=>{
+ const n=Math.max(1,Math.min(200,+$('#n').value||1)),lab=$('#lab').value.trim(),exp=$('#exp').value||null;
+ const codes=[],lines=[];
+ for(let i=0;i<n;i++){const c='ONDEA-'+rnd(4)+'-'+rnd(4);codes.push(c);lines.push(JSON.stringify({h:await sha(salt+norm(c)),label:lab||c.slice(-4),exp,off:false}))}
+ $('#codes').value=codes.join('\n');$('#json').value=lines.join(',\n');$('#out').hidden=false;
+};
+const cp=(id,b)=>{navigator.clipboard?.writeText($(id).value).then(()=>{b.textContent='Copié'}).catch(()=>{$(id).select()})};
+$('#cp1').onclick=e=>cp('#codes',e.target);$('#cp2').onclick=e=>cp('#json',e.target);
+}
+</script></body></html>
